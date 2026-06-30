@@ -1,0 +1,4 @@
+window.__env__ = {
+    GITLAB_BASE_URL: "${GITLAB_BASE_URL}",
+    GITLAB_CLIENT_ID: "${GITLAB_CLIENT_ID}"
+};

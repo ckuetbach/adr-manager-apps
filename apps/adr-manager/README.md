@@ -106,6 +106,20 @@ For a self-hosted instance, an administrator registers the OAuth application onc
 4. Select only the **`api`** scope.
 5. Hand the generated application ID to users. They enter it together with the instance base URL behind "Self-hosted instance" on the landing page.
 
+#### Pre-configured self-hosted deployment (no user input required)
+
+If you deploy the app for a single known GitLab instance, you can bake both the instance URL and the application ID into the build so users are taken directly to the OAuth flow without entering anything on the landing page.
+
+Set the following variables at build time (for example in a `.env.local` file or your CI environment):
+
+```
+VITE_GITLAB_BASE_URL=https://gitlab.example.com
+VITE_GITLAB_CLIENT_ID=<application-id>
+```
+
+With both variables set, the landing page "Self-hosted instance" fields are pre-filled from the build and users only need to click **Connect** to start the OAuth redirect.
+The values can still be overridden at runtime via localStorage (`gitlabBaseUrl`, `gitlabClientId`), which is useful for development and testing.
+
 #### Offline / air-gapped use
 
 The GitLab integration works without internet access as long as the GitLab instance is reachable:
@@ -116,6 +130,38 @@ The GitLab integration works without internet access as long as the GitLab insta
 - All assets (fonts, icons, scripts) are bundled, and Firebase is only loaded when GitHub sign-in is used, so no requests leave the network.
 - If the instance uses a self-signed certificate, the certificate authority must be trusted by the browser or operating system first.
   Hosting the app over plain HTTP also works, but then the OAuth flow falls back to the less secure `plain` PKCE method because browsers only expose SubtleCrypto in secure contexts.
+
+## Docker deployment
+
+The repository ships a `Dockerfile` that builds the web app and serves it with nginx.
+
+### Build the image
+
+```bash
+docker build -t adr-manager .
+```
+
+The default base path is `/`, which is appropriate for self-hosted deployments.
+For GitHub Pages use `--build-arg VITE_BASE_PATH=/adr-manager-apps/`.
+
+### Run with runtime configuration
+
+The image supports configuring the GitLab instance at container start time via environment variables, so the same image can be pointed at any GitLab instance without a rebuild:
+
+```bash
+docker run \
+  -e GITLAB_BASE_URL=https://gitlab.example.com \
+  -e GITLAB_CLIENT_ID=<application-id> \
+  -p 80:80 \
+  adr-manager
+```
+
+At startup the entrypoint writes a `config.js` file from those variables.
+The app reads them before falling back to any compile-time values, so they take precedence.
+If neither variable is set, the app falls back to the values baked in at build time (see `VITE_GITLAB_BASE_URL` / `VITE_GITLAB_CLIENT_ID`) and ultimately to `https://gitlab.com`.
+
+`GITLAB_CLIENT_ID` must match the redirect URI registered in the GitLab OAuth application.
+For a container served at `http://localhost:80/` the redirect URI is `http://localhost/`.
 
 ## Project context
 
